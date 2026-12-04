@@ -24,6 +24,12 @@ public static class InstallationDiscoveryTests {
   yield return("malformed Steam metadata is bounded and never invents a game location",()=>Fixture(root=>{
    Directory.CreateDirectory(Path.Combine(root,"steamapps"));File.WriteAllText(Path.Combine(root,"steamapps","libraryfolders.vdf"),"\"libraryfolders\" { \"1\" { \"path\" \"unterminated");File.WriteAllText(Path.Combine(root,"steamapps","appmanifest_108600.acf"),"\"AppState\" { \"installdir\" \"../../escape\" }");var result=new GameInstallationDiscovery([root],false).Find();Check(result.Installations.Count==0,"Malformed metadata invented an installation");var assets=new GameAssetCatalog(Path.Combine(root,"editor"),"",new GameInstallationDiscovery([],false));Check(!assets.Ready&&assets.GamePath=="","Empty discovery invented a machine path");
   }));
+  yield return("Build 42.22 nested media/tile_definitions directory is discovered and loaded",()=>Fixture(root=>{
+   var game=Path.Combine(root,"steamapps","common","ProjectZomboid");Directory.CreateDirectory(Path.Combine(game,"media","texturepacks"));Directory.CreateDirectory(Path.Combine(game,"media","tile_definitions"));
+   File.WriteAllText(Path.Combine(game,"media","tile_definitions","newtiledefinitions.tiles.txt"),"// nestedfixture_0\ntile\n{\nsolidfloor = true\n}\n");
+   Check(GameInstallationDiscovery.LooksLikeGame(game),"LooksLikeGame missed media/tile_definitions");
+   var assets=new GameAssetCatalog(Path.Combine(root,"editor"),game,new GameInstallationDiscovery([],false));Check(assets.Ready&&assets.Get("nestedfixture_0").Floor,"GameAssetCatalog failed to load nested tile definitions");
+  }));
  }
  static string Q(string s)=>JsonSerializer.Serialize(s).Replace("\\u002B","+");
  static string Game(string library,string name){var apps=Path.Combine(library,"steamapps");var root=Path.Combine(apps,"common",name);Directory.CreateDirectory(Path.Combine(root,"media","texturepacks"));File.WriteAllText(Path.Combine(root,"media","newtiledefinitions.tiles.txt"),"// discoveryfixture_0\ntile\n{\nsolidfloor = true\n}\n");Directory.CreateDirectory(apps);File.WriteAllText(Path.Combine(apps,"appmanifest_108600.acf"),"\"AppState\" { \"appid\" \"108600\" \"installdir\" "+Q(name)+" }");return root;}
