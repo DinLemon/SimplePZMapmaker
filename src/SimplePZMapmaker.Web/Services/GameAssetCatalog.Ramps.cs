@@ -9,8 +9,8 @@ public sealed partial class GameAssetCatalog
  // Read only local game resources, before the ordinary mod merge applies load order.
  private static void LoadNativeRamps(string root,Dictionary<string,Asset> next,Dictionary<string,Atlas> nextAtlases)
  {
-  var definitions=Path.Combine(root,"media","tiledefinitions_b42chunkcaching.tiles");
-  if(!File.Exists(definitions))return;
+  var definitions=FindTileDefinition(root,"tiledefinitions_b42chunkcaching.tiles");
+  if(definitions is null)return;
   using(var stream=File.OpenRead(ModRegistry.SafePath(definitions)))foreach(var tile in TileDefinitionReader.Read(stream)){
    if(!tile.Id.StartsWith("ramps_01_",StringComparison.Ordinal)||tile.Properties.Count==0)continue;
    var p=tile.Properties;

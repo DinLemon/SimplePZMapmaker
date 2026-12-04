@@ -134,8 +134,8 @@ public static class ProjectDoctorEndpoints
             {
                 if (!Regex.IsMatch(name, @"^[A-Za-z0-9_-]{1,160}$")) continue;
                 var binary = Path.Combine(media, name + ".tiles"); var text = binary + ".txt";
-                // GameAssetCatalog uses game text files, while registered mods prefer binary.
-                var selected = source.RequiredModId is null ? File.Exists(text) ? text : null : File.Exists(binary) ? binary : File.Exists(text) ? text : null;
+                // GameAssetCatalog uses game text files (in media/ or B42.22+ media/tile_definitions/), while registered mods prefer binary.
+                var selected = source.RequiredModId is null ? GameAssetCatalog.FindTileDefinition(source.Root, name + ".tiles.txt") : File.Exists(binary) ? binary : File.Exists(text) ? text : null;
                 if (selected is null) continue;
                 selected = ModRegistry.SafePath(selected);
                 if (result.Count >= 4096) throw new ArgumentException("Too many installed tile definition files.");
