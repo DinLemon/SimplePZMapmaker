@@ -30,6 +30,30 @@ public static class AppearanceTagTests
    var palette=new ResourcePalette{Id=new string('a',32),Name="Pilna",Resources=[new(){Role="wall",Id="walls_exterior_wooden_01_24"}]};
    Check(GeographicImporter.WallSetFor(palette.Id,[palette])==("walls_exterior_wooden_01",24)&&GeographicImporter.WallSetFor("walls_exterior_house_01_48",null)==("walls_exterior_house_01",48),"Wall set lookup changed");
   });
+  yield return("tree and shrub points import via pz:tree and natural=tree without colliding with buildings (issue #23)",()=>{
+   var reference=new WorldGeoReference{Bounds=new(){West=32,East=32.01,South=54,North=54.01},MetresPerTile=1,OriginCellX=100,OriginCellY=100};var projection=new GeographicProjection(reference,100,100);
+   double[] At(double x,double y){var g=projection.Geographic(x,y);return[g.Longitude,g.Latitude];}
+   var json=JsonSerializer.Serialize(new{type="FeatureCollection",pzTransfer=1,features=new object[]{
+    new{type="Feature",id="osm-way-1",properties=new Dictionary<string,string>{{"building","house"}},geometry=new{type="Polygon",coordinates=new[]{new[]{At(40,40),At(50,40),At(50,50),At(40,50),At(40,40)}}}},
+    new{type="Feature",id="survey-tree-1",properties=new Dictionary<string,string>{{"pz:tree","birch"}},geometry=new{type="Point",coordinates=At(20,20)}},
+    new{type="Feature",id="survey-tree-2",properties=new Dictionary<string,string>{{"pz:tree","rowan"}},geometry=new{type="Point",coordinates=At(25,20)}},
+    new{type="Feature",id="survey-tree-3",properties=new Dictionary<string,string>{{"pz:tree","hedge"}},geometry=new{type="Point",coordinates=At(30,20)}},
+    new{type="Feature",id="survey-tree-4",properties=new Dictionary<string,string>{{"natural","tree"}},geometry=new{type="Point",coordinates=At(35,20)}},
+    new{type="Feature",id="survey-tree-blocked",properties=new Dictionary<string,string>{{"pz:tree","birch"}},geometry=new{type="Point",coordinates=At(45,45)}}}});
+   var p=GeographicImporter.Import(json,MapGenerator.Generate(new(){Kind="blank"}),reference.Bounds,projection:projection).Project;
+   var trees=p.Decorations.Where(d=>d.Id.StartsWith("street-tree-",StringComparison.Ordinal)).ToList();
+   Check(trees.Count==4,$"Expected 4 placed trees (1 blocked on building), got {trees.Count}");
+   Check(trees.Any(t=>t.X==20&&t.Y==20&&t.Asset=="e_riverbirch_1_2"),"birch did not map to e_riverbirch_1_2");
+   Check(trees.Any(t=>t.X==25&&t.Y==20&&t.Asset=="e_cockspurhawthorn_1_2"),"rowan did not map to e_cockspurhawthorn_1_2");
+   Check(trees.Any(t=>t.X==30&&t.Y==20&&t.Asset=="vegetation_ornamental_01_0"),"hedge did not map to vegetation_ornamental_01_0");
+   Check(trees.All(GeographicImporter.IsBuiltInDressing),"Built-in tree sprites must pass IsBuiltInDressing");
+   Check(!p.ImportSummary!.Notes.Any(n=>n.Contains("Unknown source key pz:tree")),"pz:tree must be a known key");
+   ProjectValidator.Validate(p);
+   using var zip=new ZipArchive(new MemoryStream(NativeMapExporter.Export(p)));using var r=new StreamReader(zip.Entries.Single(e=>e.Name.EndsWith(".lotheader")).Open(),Encoding.Latin1);var header=r.ReadToEnd();
+   foreach(var tile in new[]{"e_riverbirch_1_2","e_cockspurhawthorn_1_2","vegetation_ornamental_01_0"})Check(header.Contains(tile),$"{tile} missing from lotheader");
+   var again=GeographicImporter.Import(json,p,p.Bounds,preserveEdits:true,projection:projection).Project;
+   Check(again.Decorations.Count(d=>d.Id.StartsWith("street-tree-",StringComparison.Ordinal))==4,"Reimport with preserveEdits duplicated or dropped trees");
+  });
  }
  static MapProject Import(Dictionary<string,string> tags,params (string Id,Dictionary<string,string> Tags,int W,int H)[] more){
   var reference=new WorldGeoReference{Bounds=new(){West=32,East=32.01,South=54,North=54.01},MetresPerTile=1,OriginCellX=100,OriginCellY=100};var projection=new GeographicProjection(reference,100,100);

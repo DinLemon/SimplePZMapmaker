@@ -13,8 +13,25 @@ public static partial class GeographicImporter
  /// <summary>Yard props of a village house (CustomName in the tile definitions): chopping block, rain collector barrel, composter.</summary>
  static readonly string[] YardProps=["crafted_02_85","carpentry_02_52","camping_01_19"];
  const string Scarecrow="location_farm_accesories_01_36";
+ static readonly string[] TreeTiles=["e_riverbirch_1_2","e_redmaple_1_2","e_americanlinden_1_2","e_americanholly_1_2","e_cockspurhawthorn_1_2","e_canadianhemlock_1_2","e_virginiapine_1_2","vegetation_ornamental_01_0"];
  /// <summary>Every dressing tile with the navigation flags the game's own properties give it (1 for solid or solidtrans).</summary>
- static readonly Dictionary<string,byte> DressingTiles=StopSigns.Values.Concat(Mailboxes.Values).Select(t=>(t,(byte)0)).Concat([(WheelStopNS,(byte)0),(WheelStopEW,(byte)0),(Scarecrow,(byte)0),(GarbageBin,(byte)1),..YardProps.Select(t=>(t,(byte)1))]).ToDictionary(x=>x.Item1,x=>x.Item2);
+ static readonly Dictionary<string,byte> DressingTiles=StopSigns.Values.Concat(Mailboxes.Values).Select(t=>(t,(byte)0)).Concat([(WheelStopNS,(byte)0),(WheelStopEW,(byte)0),(Scarecrow,(byte)0),(GarbageBin,(byte)1),..YardProps.Select(t=>(t,(byte)1)),..TreeTiles.Select(t=>(t,(byte)0))]).ToDictionary(x=>x.Item1,x=>x.Item2);
+ /// <summary>Resolves a tree or shrub point feature (pz:tree or natural=tree|shrub|scrub) to a verified Build 42 sprite.</summary>
+ public static string TreeTileFor(IReadOnlyDictionary<string,string> tags,string theme,uint hash){
+  var raw=tags.GetValueOrDefault("pz:tree")?.Trim();
+  if(!string.IsNullOrEmpty(raw)&&VisualStyles.TileId(raw))return raw;
+  var key=(raw??tags.GetValueOrDefault("species")??tags.GetValueOrDefault("genus")??tags.GetValueOrDefault("leaf_type")??tags.GetValueOrDefault("natural")??"").Trim().ToLowerInvariant();
+  return key switch{
+   "birch" or "betula"=>"e_riverbirch_1_2",
+   "maple" or "acer"=>"e_redmaple_1_2",
+   "linden" or "lime" or "tilia" or "oak" or "quercus"=>"e_americanlinden_1_2",
+   "rowan" or "sorbus" or "apple" or "malus" or "hawthorn" or "fruit"=>"e_cockspurhawthorn_1_2",
+   "pine" or "pinus" or "spruce" or "picea" or "fir" or "conifer" or "needleleaved"=>"e_virginiapine_1_2",
+   "hemlock"=>"e_canadianhemlock_1_2",
+   "holly"=>"e_americanholly_1_2",
+   "hedge" or "shrub" or "bush" or "lilac" or "syringa" or "scrub"=>"vegetation_ornamental_01_0",
+   _=>EnvironmentStyles.Tree(theme,hash)};
+ }
  /// <summary>True for an item of the generated street dressing: built-in vanilla tiles checked against Build 42's tile definitions, so a
  /// map can be validated without a game installation.</summary>
  public static bool IsBuiltInDressing(WorldDecoration d)=>d.Id.StartsWith(DressingPrefix,StringComparison.Ordinal)&&d.Parts.Count==1&&d.Parts[0] is {Dx:0,Dy:0} part&&part.Tile==d.Asset&&DressingTiles.TryGetValue(d.Asset,out var flags)&&part.Flags==flags;
@@ -23,12 +40,19 @@ public static partial class GeographicImporter
  static void ApplyStreetDressing(MapProject p,List<Feature> features,List<string> notes,IReadOnlyList<WorldDecoration>? fixedStreetProps=null){
   p.Decorations.RemoveAll(d=>d.Id.StartsWith(DressingPrefix,StringComparison.Ordinal));
   var placement=new ParcelPlacement(p);placement.ReserveEntrances();
-  int mailboxes=0,bins=0,signs=0,stops=0,yard=0,scarecrows=0,skipped=0,capacitySkipped=0;
+  int mailboxes=0,bins=0,signs=0,stops=0,yard=0,scarecrows=0,trees=0,skipped=0,capacitySkipped=0;
   bool Road(int x,int y)=>x>=0&&y>=0&&x<p.Width&&y<p.Height&&p.Terrain[y*p.Width+x] is Terrain.Road;
   bool Free(int x,int y)=>placement.Free(x,y);
   bool Place(string kind,int x,int y,string tile,byte flags){if(!Free(x,y)){skipped++;return false;}
    if(p.Decorations.Count>=ProjectValidator.MaximumDecorations){capacitySkipped++;return false;}
    p.Decorations.Add(new(){Id=DressingPrefix+kind+"-"+x+"-"+y,X=x,Y=y,Asset=tile,Parts=[new(0,0,tile,flags)]});placement.Block(x,y);return true;}
+  // Imported tree/shrub points (pz:tree or natural=tree|shrub|scrub) take precedence over generated street dressing.
+  foreach(var f in features.Where(f=>!f.Polygon&&f.Rings.Count==1&&f.Rings[0].Count==1&&(f.Tags.ContainsKey("pz:tree")||f.Tags.GetValueOrDefault("natural") is "tree" or "shrub" or "scrub"))){
+   var tx=(int)Math.Round(f.Rings[0][0].X);var ty=(int)Math.Round(f.Rings[0][0].Y);
+   if(tx<0||ty<0||tx>=p.Width||ty>=p.Height)continue;
+   if(p.Terrain[ty*p.Width+tx] is Terrain.Water or Terrain.Road or Terrain.Pavement){skipped++;continue;}
+   if(Place("tree",tx,ty,TreeTileFor(f.Tags,p.SurfaceTheme,EnvironmentStyles.Hash(tx,ty,p.Seed)),0))trees++;
+  }
   (int X,int Y)[] steps=[(1,0),(-1,0),(0,1),(0,-1)];
   string Facing(int dx,int dy)=>Math.Abs(dx)>=Math.Abs(dy)?(dx>0?"E":"W"):(dy>0?"S":"N");
 
@@ -111,6 +135,6 @@ public static partial class GeographicImporter
    if(northSouth){for(var x=z.X;x<z.X+z.Width;x+=3)for(var y=z.Y;y<z.Y+z.Height;y+=5)if(Place("stop-block",x+1,dir=="N"?y:y+4,WheelStopNS,0))stops++;}
    else for(var y=z.Y;y<z.Y+z.Height;y+=3)for(var x=z.X;x<z.X+z.Width;x+=5)if(Place("stop-block",dir=="W"?x:x+4,y+1,WheelStopEW,0))stops++;
   }
-  if(mailboxes+bins+signs+stops+yard+scarecrows>0||skipped>0||capacitySkipped>0)notes.Add($"Street dressing: {mailboxes} mailboxes, {bins} garbage bins, {signs} stop signs, {stops} parking wheel stops, {yard} village yard props, {scarecrows} scarecrows"+(skipped>0?$"; {skipped} left out where the square was taken or no road was near":"")+(capacitySkipped>0?$"; {capacitySkipped} omitted at the section decoration limit ({ProjectValidator.MaximumDecorations}); use smaller world sections to retain more dressing":"")+".");
+  if(mailboxes+bins+signs+stops+yard+scarecrows+trees>0||skipped>0||capacitySkipped>0)notes.Add($"Street dressing: {mailboxes} mailboxes, {bins} garbage bins, {signs} stop signs, {stops} parking wheel stops, {yard} village yard props, {scarecrows} scarecrows"+(trees>0?$", {trees} trees":"")+(skipped>0?$"; {skipped} left out where the square was taken or no road was near":"")+(capacitySkipped>0?$"; {capacitySkipped} omitted at the section decoration limit ({ProjectValidator.MaximumDecorations}); use smaller world sections to retain more dressing":"")+".");
  }
 }
