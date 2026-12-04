@@ -83,6 +83,19 @@ public static class FenceLineTests
             var again=GeographicImporter.Import(json,p,p.Bounds,preserveEdits:true,projection:projection).Project;
             Check(again.Fences.Count==3&&again.Fences.Count(f=>f.SourceId=="geo-osm-way-7")==1&&again.Fences.Any(f=>f.Id=="authored"),"Reimport duplicated or lost fences");
         });
+        yield return("pz:fence selects built-in default styles on a fresh import (issue #22)",()=>{
+            var reference=new WorldGeoReference{Bounds=new(){West=32,East=32.01,South=54,North=54.01},MetresPerTile=1,OriginCellX=100,OriginCellY=100};var projection=new GeographicProjection(reference,100,100);
+            double[] At(double x,double y){var g=projection.Geographic(x,y);return[g.Longitude,g.Latitude];}
+            var json=JsonSerializer.Serialize(new{type="FeatureCollection",pzTransfer=1,features=new object[]{
+                new{type="Feature",id="osm-way-22a",properties=new Dictionary<string,string>{{"barrier","fence"},{"fence_type","wood"},{"pz:fence","vanilla-tall-planks-2"}},geometry=new{type="LineString",coordinates=new[]{At(20,30),At(35,30)}}},
+                new{type="Feature",id="osm-way-22b",properties=new Dictionary<string,string>{{"barrier","fence"},{"pz:fence","vanilla-black-bars"}},geometry=new{type="LineString",coordinates=new[]{At(20,50),At(35,50)}}},
+                new{type="Feature",id="osm-way-22c",properties=new Dictionary<string,string>{{"barrier","fence"},{"fence_type","brick"}},geometry=new{type="LineString",coordinates=new[]{At(20,70),At(35,70)}}}}});
+            var p=GeographicImporter.Import(json,MapGenerator.Generate(new(){Kind="blank"}),reference.Bounds,projection:projection).Project;
+            Check(p.Fences.Single(f=>f.SourceId=="geo-osm-way-22a").Style=="vanilla-tall-planks-2","pz:fence did not select built-in vanilla-tall-planks-2");
+            Check(p.Fences.Single(f=>f.SourceId=="geo-osm-way-22b").Style=="vanilla-black-bars","pz:fence did not select built-in vanilla-black-bars");
+            Check(p.Fences.Single(f=>f.SourceId=="geo-osm-way-22c").Style=="vanilla-sheet","fence_type=brick did not map to vanilla-sheet");
+            Check(p.FenceStyles.Select(s=>s.Id).Order().SequenceEqual(["vanilla-black-bars","vanilla-sheet","vanilla-tall-planks-2"]),"Built-in styles requested via pz:fence were not registered on the map");
+        });
     }
     static string Lotheader(byte[] archive,int x,int y){using var zip=new ZipArchive(new MemoryStream(archive));var entry=zip.Entries.Single(e=>e.Name==$"{x}_{y}.lotheader");using var r=new StreamReader(entry.Open(),Encoding.Latin1);return r.ReadToEnd();}
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}

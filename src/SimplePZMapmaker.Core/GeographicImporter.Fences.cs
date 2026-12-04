@@ -40,7 +40,7 @@ public static partial class GeographicImporter
     static readonly HashSet<string> GateBarriers=["gate","wicket_gate","swing_gate","lift_gate","sliding_gate","hampshire_gate"];
 
     static string DefaultFenceStyle(Dictionary<string,string> tags)=>tags.GetValueOrDefault("fence_type") switch{
-        "metal_sheet" or "sheet" or "panel" or "concrete"=>"vanilla-sheet",
+        "metal_sheet" or "sheet" or "panel" or "concrete" or "brick" or "stone"=>"vanilla-sheet",
         "corrugated"=>"vanilla-construction",
         "metal_bars" or "railing"=>"vanilla-black-bars",
         "metal"=>"vanilla-black-metal",
@@ -79,7 +79,7 @@ public static partial class GeographicImporter
         var mpt=p.MetresPerTile??1;
         foreach(var f in transformed.Where(f=>FenceBarriers.Contains(f.Tags.GetValueOrDefault("barrier",""))&&f.Rings.Count>0)){
             var sourceId=f.Tags.GetValueOrDefault("__pz_source");
-            var requested=f.Tags.GetValueOrDefault("pz:fence");var style=requested is not null&&p.FenceStyles.Any(s=>s.Id==requested)?requested:DefaultFenceStyle(f.Tags);
+            var requested=f.Tags.GetValueOrDefault("pz:fence");var style=requested is not null&&(p.FenceStyles.Any(s=>s.Id==requested)||DefaultFenceStyles.Any(s=>s.Id==requested))?requested:DefaultFenceStyle(f.Tags);
             foreach(var (ring,index) in f.Rings.Select((r,i)=>(r,i))){
                 if(ring.Max(v=>v.X)<0||ring.Max(v=>v.Y)<0||ring.Min(v=>v.X)>p.Width||ring.Min(v=>v.Y)>p.Height){skippedLines++;continue;}
                 List<FencePoint> points;try{points=FenceStaircase(ring);}catch(ArgumentException){skippedLines++;continue;}
