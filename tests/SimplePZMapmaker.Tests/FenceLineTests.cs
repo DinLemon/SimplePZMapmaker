@@ -82,6 +82,11 @@ public static class FenceLineTests
             p.Fences.Add(new(){Id="authored",Style="vanilla-planks",Points=[new(100,100),new(110,100)]});
             var again=GeographicImporter.Import(json,p,p.Bounds,preserveEdits:true,projection:projection).Project;
             Check(again.Fences.Count==3&&again.Fences.Count(f=>f.SourceId=="geo-osm-way-7")==1&&again.Fences.Any(f=>f.Id=="authored"),"Reimport duplicated or lost fences");
+            // Pre-seeded custom fence styles survive fresh import and match pz:fence
+            var blank=MapGenerator.Generate(new(){Kind="blank"});blank.FenceStyles=[Forged];
+            var customJson=JsonSerializer.Serialize(new{type="FeatureCollection",pzTransfer=1,features=new object[]{new{type="Feature",id="osm-way-c1",properties=new Dictionary<string,string>{{"barrier","fence"},{"pz:fence","forged"}},geometry=new{type="LineString",coordinates=new[]{At(20,30),At(35,30)}}}}});
+            var importedCustom=GeographicImporter.Import(customJson,blank,reference.Bounds,projection:projection).Project;
+            Check(importedCustom.Fences.Single().Style=="forged"&&importedCustom.FenceStyles.Any(s=>s.Id=="forged"),"Pre-seeded custom fence style was lost during fresh import");
         });
     }
     static string Lotheader(byte[] archive,int x,int y){using var zip=new ZipArchive(new MemoryStream(archive));var entry=zip.Entries.Single(e=>e.Name==$"{x}_{y}.lotheader");using var r=new StreamReader(entry.Open(),Encoding.Latin1);return r.ReadToEnd();}

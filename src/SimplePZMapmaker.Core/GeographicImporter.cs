@@ -31,6 +31,8 @@ public static partial class GeographicImporter {
         if(projection?.Reference.Warp is not null)p.Version=15;p.WorldSection=projection is not null||project.WorldSection;if(p.WorldSection)p.Version=Math.Max(p.Version,6);
         p.Attribution=[..project.Attribution];
         p.ResourcePalettes=NeighborhoodPlanner.Copy(project.ResourcePalettes);
+        p.FenceStyles=NeighborhoodPlanner.Copy(project.FenceStyles);
+        p.GateStyles=NeighborhoodPlanner.Copy(project.GateStyles);
         p.SurfaceTheme=project.SurfaceTheme;
         p.BuildingLibrary=JsonSerializer.Deserialize<List<Building>>(JsonSerializer.Serialize(project.BuildingLibrary))!;
         if(p.BuildingLibrary.Any(b=>b.RequiredMods.Count>0||b.AssetSources.Count>0||b.Design?.Floors.Any(f=>f.StaticModels.Count>0)==true))p.Version=Math.Max(p.Version,6);
