@@ -86,7 +86,8 @@ public static class SceneBuilder
   var world=new WorldProject{Name=scene.Name,Id=Hash("world|"+scene.Name),GeoReference=reference};var skipped=0;
   for(var y=0;y<rows;y++)for(var x=0;x<columns;x++){
    token.ThrowIfCancellationRequested();var cellX=reference.OriginCellX+x*step;var cellY=reference.OriginCellY+y*step;var projection=new GeographicProjection(reference,cellX,cellY);
-   var project=MapGenerator.Generate(new(){Kind="blank",Size=scene.SectionSize,Seed=scene.Seed,Name=$"{scene.Name[..Math.Min(60,scene.Name.Length)]} {x+1}/{y+1}"});project.WorldX=cellX;project.WorldY=cellY;project.WorldSection=true;project.Version=Math.Max(project.Version,6);
+   var surfaceTheme=string.Equals(reference.RegionalProfile,"ru-rural",StringComparison.OrdinalIgnoreCase)?"rural":"legacy";
+   var project=MapGenerator.Generate(new(){Kind="blank",Size=scene.SectionSize,Seed=scene.Seed,SurfaceTheme=surfaceTheme,Name=$"{scene.Name[..Math.Min(60,scene.Name.Length)]} {x+1}/{y+1}"});project.WorldX=cellX;project.WorldY=cellY;project.WorldSection=true;project.Version=Math.Max(project.Version,6);
    var bounds=projection.SectionBounds(scene.SectionSize,scene.SectionSize);var intersects=bounds.West<bounds.East&&bounds.South<bounds.North;
    var sectionJson=intersects?index.For(bounds):null;
    if(sectionJson is not null&&SimplePZMapmaker.Web.Services.OsmGeometrySet.HasFeatures(sectionJson)){var result=GeographicImporter.Import(sectionJson,project,bounds,token,projection:projection,regionalProfile:reference.RegionalProfile??"default");project=result.Project;foreach(var w in result.Warnings)warnings.Add(w);}else{project.Bounds=intersects?bounds:null;project.MetresPerTile=reference.MetresPerTile;}
