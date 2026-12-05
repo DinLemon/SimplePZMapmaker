@@ -57,7 +57,9 @@ static int Run(string[] args){
   case "building-import":return AuthoringCommands.Exchange(input,Option("--out")??throw new ArgumentException("building-import needs --out."),Path.GetExtension(input).TrimStart('.'),true,Flag("--allow-lossy"),Option("--report"));
   case "building-export":return AuthoringCommands.Exchange(input,Option("--out")??throw new ArgumentException("building-export needs --out."),Option("--format")??throw new ArgumentException("building-export needs --format tbx or tmx."),false,Flag("--allow-lossy"),Option("--report"));
   case "build":{
-   var scene=SceneBuilder.Read(input);var build=SceneBuilder.Build(scene,Path.GetDirectoryName(input)!,w=>WorldEndpoints.Validate(w,catalog,models),Console.WriteLine);
+   var scene=SceneBuilder.Read(input);
+   if(assets is not null&&scene.ResourceMods.Count>0){var modsRoot=Option("--mods-dir")??NativeModPackage.DefaultModsDirectory();assets.DiscoverMods([modsRoot]);assets.ActivateMods([..scene.ResourceMods]);Console.WriteLine($"mods: {string.Join(", ",scene.ResourceMods)} ({assets.Count} tiles)");}
+   var build=SceneBuilder.Build(scene,Path.GetDirectoryName(input)!,w=>WorldEndpoints.Validate(w,catalog,models),Console.WriteLine);
    foreach(var w in build.Warnings)Console.WriteLine("note: "+w);
    var world=build.World;Console.WriteLine($"world {world.Name}: {world.Maps.Count} sections, {world.Maps.Sum(m=>m.Project.Buildings.Count)} section buildings, {world.Buildings.Count} shared buildings, {world.Fences.Count} shared fences");
    var failed=Report(build.Report,Option("--report"));if(assets is not null){failed|=CheckTiles(world,assets);failed|=Conflicts(CellConflicts.Cells(world),assets.GamePath,Option("--mods-dir"),scene.Export?.MapFolder??scene.Export?.ModId);}
