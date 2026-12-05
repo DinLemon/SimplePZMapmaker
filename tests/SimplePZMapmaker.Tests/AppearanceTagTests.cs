@@ -26,7 +26,7 @@ public static class AppearanceTagTests
    Check(p.Buildings.Count==1&&p.ImportSummary!.Notes.Count(n=>n.StartsWith("Appearance tag ignored"))==4,"Bad tag values must be reported, not fatal");
   });
   yield return("hex roof colours pick the nearest measured roof set and palettes name wall sets",()=>{
-   Check(GeographicImporter.RoofTilesetFor("#d0d0d0")=="roofs_30_03"&&GeographicImporter.RoofTilesetFor("#304030")=="roofs_30_05"&&GeographicImporter.RoofTilesetFor("Grey")=="roofs_30_04","Roof colour lookup changed");
+   Check(GeographicImporter.RoofTilesetFor("#d0d0d0")=="roofs_30_03"&&GeographicImporter.RoofTilesetFor("#304030")=="roofs_30_05"&&GeographicImporter.RoofTilesetFor("Grey")=="roofs_30_06"&&GeographicImporter.RoofTilesetFor("glass")=="roofs_30_04","Roof colour lookup changed");
    var palette=new ResourcePalette{Id=new string('a',32),Name="Pilna",Resources=[new(){Role="wall",Id="walls_exterior_wooden_01_24"}]};
    Check(GeographicImporter.WallSetFor(palette.Id,[palette])==("walls_exterior_wooden_01",24)&&GeographicImporter.WallSetFor("walls_exterior_house_01_48",null)==("walls_exterior_house_01",48),"Wall set lookup changed");
   });
