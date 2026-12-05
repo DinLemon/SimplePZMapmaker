@@ -13,23 +13,29 @@ public static partial class GeographicImporter
  /// <summary>Yard props of a village house (CustomName in the tile definitions): chopping block, rain collector barrel, composter.</summary>
  static readonly string[] YardProps=["crafted_02_85","carpentry_02_52","camping_01_19"];
  const string Scarecrow="location_farm_accesories_01_36";
- static readonly string[] TreeTiles=["e_riverbirch_1_2","e_redmaple_1_2","e_americanlinden_1_2","e_americanholly_1_2","e_cockspurhawthorn_1_2","e_canadianhemlock_1_2","e_virginiapine_1_2","vegetation_ornamental_01_0"];
+ static readonly string[] TreeTiles=[
+  "e_riverbirchJUMBO_1_0","e_riverbirchJUMBO_1_1","e_riverbirch_1_3",
+  "e_redmapleJUMBO_1_0","e_redmapleJUMBO_1_1","e_americanlindenJUMBO_1_0","e_americanlindenJUMBO_1_1",
+  "e_cockspurhawthorn_1_3","e_cockspurhawthornJUMBO_1_0",
+  "e_virginiapineJUMBO_1_0","e_virginiapineJUMBO_1_1","e_canadianhemlockJUMBO_1_0","e_americanhollyJUMBO_1_0",
+  "e_riverbirch_1_2","e_redmaple_1_2","e_americanlinden_1_2","e_americanholly_1_2","e_cockspurhawthorn_1_2","e_canadianhemlock_1_2","e_virginiapine_1_2",
+  "vegetation_ornamental_01_0","vegetation_ornamental_01_1"];
  /// <summary>Every dressing tile with the navigation flags the game's own properties give it (1 for solid or solidtrans).</summary>
  static readonly Dictionary<string,byte> DressingTiles=StopSigns.Values.Concat(Mailboxes.Values).Select(t=>(t,(byte)0)).Concat([(WheelStopNS,(byte)0),(WheelStopEW,(byte)0),(Scarecrow,(byte)0),(GarbageBin,(byte)1),..YardProps.Select(t=>(t,(byte)1)),..TreeTiles.Select(t=>(t,(byte)0))]).ToDictionary(x=>x.Item1,x=>x.Item2);
- /// <summary>Resolves a tree or shrub point feature (pz:tree or natural=tree|shrub|scrub) to a verified Build 42 sprite.</summary>
+ /// <summary>Resolves a tree or shrub point feature (pz:tree or natural=tree|shrub|scrub) to a verified mature Build 42 sprite.</summary>
  public static string TreeTileFor(IReadOnlyDictionary<string,string> tags,string theme,uint hash){
   var raw=tags.GetValueOrDefault("pz:tree")?.Trim();
   if(!string.IsNullOrEmpty(raw)&&VisualStyles.TileId(raw))return raw;
   var key=(raw??tags.GetValueOrDefault("species")??tags.GetValueOrDefault("genus")??tags.GetValueOrDefault("leaf_type")??tags.GetValueOrDefault("natural")??"").Trim().ToLowerInvariant();
   return key switch{
-   "birch" or "betula"=>"e_riverbirch_1_2",
-   "maple" or "acer"=>"e_redmaple_1_2",
-   "linden" or "lime" or "tilia" or "oak" or "quercus"=>"e_americanlinden_1_2",
-   "rowan" or "sorbus" or "apple" or "malus" or "hawthorn" or "fruit"=>"e_cockspurhawthorn_1_2",
-   "pine" or "pinus" or "spruce" or "picea" or "fir" or "conifer" or "needleleaved"=>"e_virginiapine_1_2",
-   "hemlock"=>"e_canadianhemlock_1_2",
-   "holly"=>"e_americanholly_1_2",
-   "hedge" or "shrub" or "bush" or "lilac" or "syringa" or "scrub"=>"vegetation_ornamental_01_0",
+   "birch" or "betula"=>(hash%3) switch{0=>"e_riverbirchJUMBO_1_0",1=>"e_riverbirchJUMBO_1_1",_=>"e_riverbirch_1_3"},
+   "maple" or "acer"=>(hash%2)==0?"e_redmapleJUMBO_1_0":"e_redmapleJUMBO_1_1",
+   "linden" or "lime" or "tilia" or "oak" or "quercus"=>(hash%2)==0?"e_americanlindenJUMBO_1_0":"e_americanlindenJUMBO_1_1",
+   "rowan" or "sorbus" or "apple" or "malus" or "hawthorn" or "fruit"=>(hash%2)==0?"e_cockspurhawthorn_1_3":"e_cockspurhawthornJUMBO_1_0",
+   "pine" or "pinus" or "spruce" or "picea" or "fir" or "conifer" or "needleleaved"=>(hash%2)==0?"e_virginiapineJUMBO_1_0":"e_virginiapineJUMBO_1_1",
+   "hemlock"=>"e_canadianhemlockJUMBO_1_0",
+   "holly"=>"e_americanhollyJUMBO_1_0",
+   "hedge" or "shrub" or "bush" or "lilac" or "syringa" or "scrub"=>(hash%2)==0?"vegetation_ornamental_01_0":"vegetation_ornamental_01_1",
    _=>EnvironmentStyles.Tree(theme,hash)};
  }
  /// <summary>True for an item of the generated street dressing: built-in vanilla tiles checked against Build 42's tile definitions, so a

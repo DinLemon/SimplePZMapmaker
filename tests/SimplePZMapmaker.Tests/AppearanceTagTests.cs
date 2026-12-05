@@ -43,14 +43,14 @@ public static class AppearanceTagTests
    var p=GeographicImporter.Import(json,MapGenerator.Generate(new(){Kind="blank"}),reference.Bounds,projection:projection).Project;
    var trees=p.Decorations.Where(d=>d.Id.StartsWith("street-tree-",StringComparison.Ordinal)).ToList();
    Check(trees.Count==4,$"Expected 4 placed trees (1 blocked on building), got {trees.Count}");
-   Check(trees.Any(t=>t.X==20&&t.Y==20&&t.Asset=="e_riverbirch_1_2"),"birch did not map to e_riverbirch_1_2");
-   Check(trees.Any(t=>t.X==25&&t.Y==20&&t.Asset=="e_cockspurhawthorn_1_2"),"rowan did not map to e_cockspurhawthorn_1_2");
-   Check(trees.Any(t=>t.X==30&&t.Y==20&&t.Asset=="vegetation_ornamental_01_0"),"hedge did not map to vegetation_ornamental_01_0");
+   Check(trees.Any(t=>t.X==20&&t.Y==20&&t.Asset.StartsWith("e_riverbirch",StringComparison.Ordinal)),"birch did not map to a mature riverbirch sprite");
+   Check(trees.Any(t=>t.X==25&&t.Y==20&&t.Asset.StartsWith("e_cockspurhawthorn",StringComparison.Ordinal)),"rowan did not map to a mature hawthorn sprite");
+   Check(trees.Any(t=>t.X==30&&t.Y==20&&t.Asset.StartsWith("vegetation_ornamental_01_",StringComparison.Ordinal)),"hedge did not map to vegetation_ornamental_01");
    Check(trees.All(GeographicImporter.IsBuiltInDressing),"Built-in tree sprites must pass IsBuiltInDressing");
    Check(!p.ImportSummary!.Notes.Any(n=>n.Contains("Unknown source key pz:tree")),"pz:tree must be a known key");
    ProjectValidator.Validate(p);
    using var zip=new ZipArchive(new MemoryStream(NativeMapExporter.Export(p)));using var r=new StreamReader(zip.Entries.Single(e=>e.Name.EndsWith(".lotheader")).Open(),Encoding.Latin1);var header=r.ReadToEnd();
-   foreach(var tile in new[]{"e_riverbirch_1_2","e_cockspurhawthorn_1_2","vegetation_ornamental_01_0"})Check(header.Contains(tile),$"{tile} missing from lotheader");
+   foreach(var t in trees)Check(header.Contains(t.Asset),$"{t.Asset} missing from lotheader");
    var again=GeographicImporter.Import(json,p,p.Bounds,preserveEdits:true,projection:projection).Project;
    Check(again.Decorations.Count(d=>d.Id.StartsWith("street-tree-",StringComparison.Ordinal))==4,"Reimport with preserveEdits duplicated or dropped trees");
   });
