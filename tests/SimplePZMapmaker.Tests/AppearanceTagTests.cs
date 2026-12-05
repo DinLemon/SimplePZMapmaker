@@ -30,6 +30,18 @@ public static class AppearanceTagTests
    var palette=new ResourcePalette{Id=new string('a',32),Name="Pilna",Resources=[new(){Role="wall",Id="walls_exterior_wooden_01_24"}]};
    Check(GeographicImporter.WallSetFor(palette.Id,[palette])==("walls_exterior_wooden_01",24)&&GeographicImporter.WallSetFor("walls_exterior_house_01_48",null)==("walls_exterior_house_01",48),"Wall set lookup changed");
   });
+  yield return("pz:prop imports point street props and rural grass emits grass overlays",()=>{
+   var reference=new WorldGeoReference{Bounds=new(){West=32,East=32.01,South=54,North=54.01},MetresPerTile=1,OriginCellX=100,OriginCellY=100};var projection=new GeographicProjection(reference,100,100);
+   double[] At(double x,double y){var g=projection.Geographic(x,y);return[g.Longitude,g.Latitude];}
+   var json=JsonSerializer.Serialize(new{type="FeatureCollection",pzTransfer=1,features=new object[]{
+    new{type="Feature",id="survey-well-1",properties=new Dictionary<string,string>{{"pz:prop","pilna_fence_01_34"}},geometry=new{type="Point",coordinates=At(22,22)}}}});
+   var p=GeographicImporter.Import(json,MapGenerator.Generate(new(){Kind="blank",SurfaceTheme="rural"}),reference.Bounds,projection:projection).Project;
+   Check(p.Decorations.Any(d=>d.Id=="street-prop-22-22"&&d.Asset=="pilna_fence_01_34"&&d.Parts[0].Flags==1),"pz:prop did not import well decoration");
+   Check(!p.ImportSummary!.Notes.Any(n=>n.Contains("Unknown source key pz:prop")),"pz:prop must be a known key");
+   var tufts=Enumerable.Range(0,100).Count(i=>EnvironmentStyles.GrassOverlay("rural",EnvironmentStyles.Hash(i,10,42)) is not null);
+   Check(tufts is >15 and <60,$"Expected natural rural grass tuft density, got {tufts}/100");
+   Check(EnvironmentStyles.GrassOverlay("legacy",EnvironmentStyles.Hash(1,1,42)) is null,"legacy theme must not emit grass tufts");
+  });
  }
  static MapProject Import(Dictionary<string,string> tags,params (string Id,Dictionary<string,string> Tags,int W,int H)[] more){
   var reference=new WorldGeoReference{Bounds=new(){West=32,East=32.01,South=54,North=54.01},MetresPerTile=1,OriginCellX=100,OriginCellY=100};var projection=new GeographicProjection(reference,100,100);

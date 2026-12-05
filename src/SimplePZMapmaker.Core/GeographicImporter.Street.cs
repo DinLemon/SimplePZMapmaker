@@ -23,12 +23,21 @@ public static partial class GeographicImporter
  static void ApplyStreetDressing(MapProject p,List<Feature> features,List<string> notes,IReadOnlyList<WorldDecoration>? fixedStreetProps=null){
   p.Decorations.RemoveAll(d=>d.Id.StartsWith(DressingPrefix,StringComparison.Ordinal));
   var placement=new ParcelPlacement(p);placement.ReserveEntrances();
-  int mailboxes=0,bins=0,signs=0,stops=0,yard=0,scarecrows=0,skipped=0,capacitySkipped=0;
+  int mailboxes=0,bins=0,signs=0,stops=0,yard=0,scarecrows=0,props=0,skipped=0,capacitySkipped=0;
   bool Road(int x,int y)=>x>=0&&y>=0&&x<p.Width&&y<p.Height&&p.Terrain[y*p.Width+x] is Terrain.Road;
   bool Free(int x,int y)=>placement.Free(x,y);
   bool Place(string kind,int x,int y,string tile,byte flags){if(!Free(x,y)){skipped++;return false;}
    if(p.Decorations.Count>=ProjectValidator.MaximumDecorations){capacitySkipped++;return false;}
    p.Decorations.Add(new(){Id=DressingPrefix+kind+"-"+x+"-"+y,X=x,Y=y,Asset=tile,Parts=[new(0,0,tile,flags)]});placement.Block(x,y);return true;}
+  // Imported street/verge props (pz:prop=<tile_id>, e.g. wells, utility cabinets) from vanilla or resource mods.
+  foreach(var f in features.Where(f=>!f.Polygon&&f.Rings.Count==1&&f.Rings[0].Count==1&&f.Tags.ContainsKey("pz:prop"))){
+   var tile=f.Tags["pz:prop"].Trim();
+   if(!VisualStyles.TileId(tile))continue;
+   var px=(int)Math.Round(f.Rings[0][0].X);var py=(int)Math.Round(f.Rings[0][0].Y);
+   if(px<0||py<0||px>=p.Width||py>=p.Height)continue;
+   if(p.Terrain[py*p.Width+px] is Terrain.Water or Terrain.Road or Terrain.Pavement){skipped++;continue;}
+   if(Place("prop",px,py,tile,1))props++;
+  }
   (int X,int Y)[] steps=[(1,0),(-1,0),(0,1),(0,-1)];
   string Facing(int dx,int dy)=>Math.Abs(dx)>=Math.Abs(dy)?(dx>0?"E":"W"):(dy>0?"S":"N");
 
@@ -111,6 +120,6 @@ public static partial class GeographicImporter
    if(northSouth){for(var x=z.X;x<z.X+z.Width;x+=3)for(var y=z.Y;y<z.Y+z.Height;y+=5)if(Place("stop-block",x+1,dir=="N"?y:y+4,WheelStopNS,0))stops++;}
    else for(var y=z.Y;y<z.Y+z.Height;y+=3)for(var x=z.X;x<z.X+z.Width;x+=5)if(Place("stop-block",dir=="W"?x:x+4,y+1,WheelStopEW,0))stops++;
   }
-  if(mailboxes+bins+signs+stops+yard+scarecrows>0||skipped>0||capacitySkipped>0)notes.Add($"Street dressing: {mailboxes} mailboxes, {bins} garbage bins, {signs} stop signs, {stops} parking wheel stops, {yard} village yard props, {scarecrows} scarecrows"+(skipped>0?$"; {skipped} left out where the square was taken or no road was near":"")+(capacitySkipped>0?$"; {capacitySkipped} omitted at the section decoration limit ({ProjectValidator.MaximumDecorations}); use smaller world sections to retain more dressing":"")+".");
+  if(mailboxes+bins+signs+stops+yard+scarecrows+props>0||skipped>0||capacitySkipped>0)notes.Add($"Street dressing: {mailboxes} mailboxes, {bins} garbage bins, {signs} stop signs, {stops} parking wheel stops, {yard} village yard props, {scarecrows} scarecrows"+(props>0?$", {props} street props":"")+(skipped>0?$"; {skipped} left out where the square was taken or no road was near":"")+(capacitySkipped>0?$"; {capacitySkipped} omitted at the section decoration limit ({ProjectValidator.MaximumDecorations}); use smaller world sections to retain more dressing":"")+".");
  }
 }

@@ -33,6 +33,7 @@ internal sealed partial class TileComposer
         ComposeInfrastructure(infrastructure);
     }
     private bool Tree(int x,int y) => !decorationCells.Contains(y*256+x)&&((uint)((ox+x)*73856093)^((uint)(oy+y)*19349663)^(uint)project.Seed)%19==0 && !project.Spawns.Any(s=>Math.Abs(s.X-ox-x)<=2&&Math.Abs(s.Y-oy-y)<=2);
+    private bool Roadside(int x,int y){int gx=ox+x,gy=oy+y;return (gx>0&&project.Terrain[gy*project.Width+gx-1]==Terrain.Road)||(gx+1<project.Width&&project.Terrain[gy*project.Width+gx+1]==Terrain.Road)||(gy>0&&project.Terrain[(gy-1)*project.Width+gx]==Terrain.Road)||(gy+1<project.Height&&project.Terrain[(gy+1)*project.Width+gx]==Terrain.Road);}
     internal List<string> At(int x,int y,int z) {
         var index=y*256+x;
         if(layers.TryGetValue(z*65536+index,out var designed))return designed;
@@ -41,7 +42,9 @@ internal sealed partial class TileComposer
         if(ground.TryGetValue(index,out var overrideTiles))return overrideTiles;
         var t=project.Terrain[(oy+y)*project.Width+ox+x];
         var hash=EnvironmentStyles.Hash(ox+x,oy+y,project.Seed);var theme=regionThemes?[index]??project.SurfaceTheme;var custom=project.SurfaceTiles.GetValueOrDefault((oy+y)*project.Width+ox+x);var floor=custom??EnvironmentStyles.Floor(t,theme,hash);
-        return custom is null&&t==Terrain.Forest&&Tree(x,y)?[floor,EnvironmentStyles.Tree(theme,hash)]:[floor];
+        if(custom is null&&t==Terrain.Forest&&Tree(x,y))return [floor,EnvironmentStyles.Tree(theme,hash)];
+        if(custom is null&&t==Terrain.Grass&&!decorationCells.Contains(index)&&EnvironmentStyles.GrassOverlay(theme,hash,Roadside(x,y)) is {} tuft)return [floor,tuft];
+        return [floor];
     }
     private void Add(int x,int y,string tile,byte flags=0) {
         if(!InCell(x,y))return;
@@ -98,7 +101,7 @@ internal sealed partial class TileComposer
         var ids=ground.Values.Concat(layers.Values).SelectMany(v=>v).ToHashSet(StringComparer.Ordinal);
         if(roofs.Count>0)ids.Add("floors_interior_tilesandwood_01_40");
         if(onlyAuthored){ids.IntersectWith(authoredTiles);return ids;}
-        for(var y=0;y<256;y++)for(var x=0;x<256;x++){var local=y*256+x;if(ground.ContainsKey(local))continue;var global=(oy+y)*project.Width+ox+x;var terrain=project.Terrain[global];var hash=EnvironmentStyles.Hash(ox+x,oy+y,project.Seed);var theme=regionThemes?[local]??project.SurfaceTheme;var custom=project.SurfaceTiles.GetValueOrDefault(global);ids.Add(custom??EnvironmentStyles.Floor(terrain,theme,hash));if(custom is null&&terrain==Terrain.Forest&&Tree(x,y))ids.Add(EnvironmentStyles.Tree(theme,hash));}
+        for(var y=0;y<256;y++)for(var x=0;x<256;x++){var local=y*256+x;if(ground.ContainsKey(local))continue;var global=(oy+y)*project.Width+ox+x;var terrain=project.Terrain[global];var hash=EnvironmentStyles.Hash(ox+x,oy+y,project.Seed);var theme=regionThemes?[local]??project.SurfaceTheme;var custom=project.SurfaceTiles.GetValueOrDefault(global);ids.Add(custom??EnvironmentStyles.Floor(terrain,theme,hash));if(custom is null&&terrain==Terrain.Forest&&Tree(x,y))ids.Add(EnvironmentStyles.Tree(theme,hash));else if(custom is null&&terrain==Terrain.Grass&&!decorationCells.Contains(local)&&EnvironmentStyles.GrassOverlay(theme,hash,Roadside(x,y)) is {} tuft)ids.Add(tuft);}
         return ids;
     }
 }
