@@ -16,7 +16,7 @@ public class NativeGameProbe {
   int[] definitionNumbers={1,2,8,6,5};
   record Definition(Path path,int number) {}
   var allDefinitions=new ArrayList<Definition>();
-  for(int i=0;i<definitions.length;i++){Path file=Path.of(args[2],"media",definitions[i]);if(Files.exists(file))allDefinitions.add(new Definition(file,definitionNumbers[i]));}
+  for(int i=0;i<definitions.length;i++){Path file=Path.of(args[2],"media",definitions[i]);if(!Files.exists(file))file=Path.of(args[2],"media","tile_definitions",definitions[i]);if(Files.exists(file))allDefinitions.add(new Definition(file,definitionNumbers[i]));}
   int extra=Arrays.asList(args).indexOf("--tiledefs");
   if(extra>=0){if(extra+1>=args.length)throw new IllegalArgumentException("--tiledefs needs a manifest");var numbers=new HashSet<Integer>();for(var d:allDefinitions)numbers.add(d.number());
    var lines=Files.readAllLines(Path.of(args[extra+1]));if(lines.size()>16)throw new IllegalArgumentException("Too many external tile definitions");
