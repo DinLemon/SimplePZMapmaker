@@ -19,7 +19,7 @@ public static partial class GeographicImporter
   "e_cockspurhawthorn_1_3","e_cockspurhawthornJUMBO_1_0",
   "e_virginiapineJUMBO_1_0","e_virginiapineJUMBO_1_1","e_canadianhemlockJUMBO_1_0","e_americanhollyJUMBO_1_0",
   "e_riverbirch_1_2","e_redmaple_1_2","e_americanlinden_1_2","e_americanholly_1_2","e_cockspurhawthorn_1_2","e_canadianhemlock_1_2","e_virginiapine_1_2",
-  "vegetation_ornamental_01_0","vegetation_ornamental_01_1"];
+  "vegetation_ornamental_01_0","vegetation_ornamental_01_1","vegetation_ornamental_01_8","vegetation_ornamental_01_9"];
  /// <summary>Every dressing tile with the navigation flags the game's own properties give it (1 for solid or solidtrans).</summary>
  static readonly Dictionary<string,byte> DressingTiles=StopSigns.Values.Concat(Mailboxes.Values).Select(t=>(t,(byte)0)).Concat([(WheelStopNS,(byte)0),(WheelStopEW,(byte)0),(Scarecrow,(byte)0),(GarbageBin,(byte)1),..YardProps.Select(t=>(t,(byte)1)),..TreeTiles.Select(t=>(t,(byte)0))]).ToDictionary(x=>x.Item1,x=>x.Item2);
  /// <summary>Resolves a tree or shrub point feature (pz:tree or natural=tree|shrub|scrub) to a verified mature Build 42 sprite.</summary>
@@ -35,7 +35,8 @@ public static partial class GeographicImporter
    "pine" or "pinus" or "spruce" or "picea" or "fir" or "conifer" or "needleleaved"=>(hash%2)==0?"e_virginiapineJUMBO_1_0":"e_virginiapineJUMBO_1_1",
    "hemlock"=>"e_canadianhemlockJUMBO_1_0",
    "holly"=>"e_americanhollyJUMBO_1_0",
-   "hedge" or "shrub" or "bush" or "lilac" or "syringa" or "scrub"=>(hash%2)==0?"vegetation_ornamental_01_0":"vegetation_ornamental_01_1",
+   "hedge"=>(hash%2)==0?"vegetation_ornamental_01_0":"vegetation_ornamental_01_1",
+   "shrub" or "bush" or "lilac" or "syringa" or "scrub"=>(hash%2)==0?"vegetation_ornamental_01_8":"vegetation_ornamental_01_9",
    _=>EnvironmentStyles.Tree(theme,hash)};
  }
  /// <summary>True for an item of the generated street dressing: built-in vanilla tiles checked against Build 42's tile definitions, so a
